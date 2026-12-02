@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NY Late Penalty Calculator</title>
+<style>
+/* Layout idea: one narrow worksheet column — dates on top, three return rows, totals strip, then notes. */
+:root{
+  --bg:#f2f5f6; --card:#ffffff; --ink:#14232b; --muted:#5b6c74; --line:#d3dcdf;
+  --accent:#0b5d63; --accent-ink:#ffffff; --soft:#e3f0f0; --warn:#9a4a1c; --warn-bg:#fbefe3;
+  --font-body:"Segoe UI",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:Consolas,"SF Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a1f; --card:#16252c; --ink:#e6eef0; --muted:#93a6ad; --line:#2b3f48;
+    --accent:#4fb8bd; --accent-ink:#0b1a1e; --soft:#1b3a40; --warn:#f0b27f; --warn-bg:#33261a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a1f; --card:#16252c; --ink:#e6eef0; --muted:#93a6ad; --line:#2b3f48;
+  --accent:#4fb8bd; --accent-ink:#0b1a1e; --soft:#1b3a40; --warn:#f0b27f; --warn-bg:#33261a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+input{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0;text-transform:none;letter-spacing:0;font-weight:400}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hint{font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}
+.due{font-family:var(--font-num);font-size:15px;padding:8px 0}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums;vertical-align:middle}
+td:first-child{font-family:var(--font-body);font-weight:600}
+td .drake{display:block;font-family:var(--font-body);font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
+td input{text-align:right;font-family:var(--font-num);max-width:130px}
+.copy{font:inherit;font-family:var(--font-num);font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink);background:transparent;border:1px dashed transparent;border-radius:6px;padding:4px 8px;cursor:pointer}
+.copy:hover{border-color:var(--accent);background:var(--soft)}
+.copy.done{background:var(--accent);color:var(--accent-ink)}
+tfoot td{border-bottom:0;font-weight:600;border-top:2px solid var(--ink)}
+.mirror{font-family:var(--font-body);font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--soft);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:var(--font-num);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.wait{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:10px}
+.wait div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.wait b{display:block;font-family:var(--font-num);font-weight:500;font-size:18px;font-variant-numeric:tabular-nums}
+.wait small{color:var(--muted)}
+h2{font-size:14px;margin:0 0 4px;font-weight:600}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13px}
+.notes{font-size:13px;color:var(--muted)}
+.notes ul{margin:6px 0 0;padding-left:18px}
+.notes li{margin:3px 0}
+.example{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NY Late Penalty and Interest</h1>
+    <p class="sub">Enter the year end and the Total Tax from Drake. Click any figure to copy it.</p>
+  </header>
+
+  <section class="card" aria-label="Dates">
+    <div class="grid">
+      <label for="fye">Fiscal year end
+        <input id="fye" type="date" value="2026-02-28">
+      </label>
+      <label for="due">Due date (override)
+        <input id="due" type="date">
+        <span class="hint">Leave blank to use the 15th of the 4th month after year end.</span>
+      </label>
+      <label for="filed">Filing date
+        <input id="filed" type="date">
+        <span class="hint">Date the state receives it.</span>
+      </label>
+      <label>Due date used
+        <span class="due" id="dueUsed">-</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Returns">
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr><th>Return</th><th>Total tax</th><th>Penalty</th><th>Interest</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>CT-3<span class="drake">NY screen 3: line 6 interest, line 7 penalties</span></td>
+            <td><input id="tax1" type="number" min="0" step="1" value="4200" aria-label="CT-3 total tax"></td>
+            <td id="p1"></td><td id="i1"></td><td id="t1"></td>
+          </tr>
+          <tr>
+            <td>CT-3-M<span class="drake">NY screen 16: line 10 interest, line 11 penalties</span></td>
+            <td><input id="tax2" type="number" min="0" step="1" value="350" aria-label="CT-3-M total tax"></td>
+            <td id="p2"></td><td id="i2"></td><td id="t2"></td>
+          </tr>
+          <tr>
+            <td>NYC-2<span class="drake">NYC screen 101: 8a interest, 8b additional charges</span></td>
+            <td class="mirror">same as CT-3</td>
+            <td id="p3"></td><td id="i3"></td><td id="t3"></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><td>Entered in Drake</td><td></td><td id="pT"></td><td id="iT"></td><td id="tT"></td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="example">The tax amounts above are example figures. Replace them with the Total Tax column from Drake's Calculation Results.</p>
+  </section>
+
+  <section class="card" aria-label="Summary">
+    <div class="stats">
+      <div class="stat"><b id="sDays">-</b><span>days late</span></div>
+      <div class="stat"><b id="sMonths">-</b><span>months late (part of a month counts)</span></div>
+      <div class="stat"><b id="sRate">-</b><span>CT-3 interest rate on filing date</span></div>
+    </div>
+    <div style="margin-top:16px">
+      <h2>Cost of waiting</h2>
+      <span class="hint">Penalty plus interest across all three returns if the filing date moves later.</span>
+      <div class="wait" id="wait"></div>
+    </div>
+    <div id="warn" class="notice" style="margin-top:14px" hidden></div>
+  </section>
+
+  <section class="card notes" aria-label="How it is calculated">
+    <h2>How it is calculated</h2>
+    <ul>
+      <li>Late filing: 5% of the tax per month or part of a month, up to 25%. If the return is over 60 days late, the late filing penalty is at least the lesser of $100 or the tax.</li>
+      <li>Late payment: 0.5% of the tax per month or part of a month, up to 25%. When both apply, the late filing amount is reduced by 0.5% for each of the first five months, so the most combined is 47.5%.</li>
+      <li>Interest: the state's quarterly underpayment rate (corporation rate for CT-3, MTA mobility rate for CT-3-M), compounded daily from the due date to the filing date.</li>
+      <li>NYC-2 uses the same figures as the CT-3, as in the usual workflow.</li>
+      <li>All figures are whole dollars. Rates are loaded for 2025 and 2026. Check a few results against the NYS Penalty and Interest Calculator before relying on this.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+/* ---------- calculation (pure) ---------- */
+var DAY = 86400000;
+function utc(y, m, d){ return Date.UTC(y, m, d); }
+function parseISO(s){ if(!s) return null; var p = s.split('-'); return utc(+p[0], +p[1]-1, +p[2]); }
+function toISO(ms){ return new Date(ms).toISOString().slice(0,10); }
+function fmtDate(ms){
+  return new Date(ms).toLocaleDateString('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric',year:'numeric'});
+}
+// Quarterly underpayment rates, percent. Start date of each quarter.
+var CORP = [['2025-01-01',11],['2025-04-01',11],['2025-07-01',11],['2025-10-01',11],
+            ['2026-01-01',11],['2026-04-01',10],['2026-07-01',11],['2026-10-01',11]];
+var MTA  = [['2025-01-01',9.5],['2025-04-01',9.5],['2025-07-01',9.5],['2025-10-01',9.5],
+            ['2026-01-01',9.5],['2026-04-01',8.5],['2026-07-01',9.5],['2026-10-01',9.5]];
+var RATE_FIRST = utc(2025,0,1), RATE_LAST = utc(2026,11,31);
+[CORP, MTA].forEach(function(t){ t.forEach(function(e){ e[2] = parseISO(e[0]); }); });
+function rateOn(table, ms){
+  var r = table[0][1];
+  for(var i=0;i<table.length;i++){ if(table[i][2] <= ms) r = table[i][1]; }
+  return r;
+}
+function nthWeekday(y, m, wd, n){ // n=1..4, or -1 for last
+  if(n > 0){
+    var first = new Date(utc(y,m,1)).getUTCDay();
+    return utc(y, m, 1 + ((wd - first + 7) % 7) + (n-1)*7);
+  }
+  var last = new Date(utc(y,m+1,0)).getUTCDay();
+  return utc(y, m+1, 0) - ((last - wd + 7) % 7) * DAY;
+}
+function holidays(y){
+  var fixed = [[0,1],[5,19],[6,4],[10,11],[11,25]].map(function(a){
+    var d = utc(y,a[0],a[1]), wd = new Date(d).getUTCDay();
+    if(wd === 6) d -= DAY; else if(wd === 0) d += DAY; // observed
+    return d;
+  });
+  return fixed.concat([
+    nthWeekday(y,0,1,3), nthWeekday(y,1,1,3), nthWeekday(y,4,1,-1),
+    nthWeekday(y,8,1,1), nthWeekday(y,9,1,2), nthWeekday(y,10,4,4)
+  ]);
+}
+function isBusinessDay(ms){
+  var wd = new Date(ms).getUTCDay();
+  if(wd === 0 || wd === 6) return false;
+  var y = new Date(ms).getUTCFullYear();
+  return holidays(y).indexOf(ms) < 0;
+}
+function dueFromFYE(fyeMs){
+  var d = new Date(fyeMs);
+  var due = utc(d.getUTCFullYear(), d.getUTCMonth() + 4, 15);
+  while(!isBusinessDay(due)) due += DAY;
+  return due;
+}
+function monthsLate(dueMs, filedMs){
+  if(filedMs <= dueMs) return 0;
+  var a = new Date(dueMs), b = new Date(filedMs);
+  var m = (b.getUTCFullYear()-a.getUTCFullYear())*12 + (b.getUTCMonth()-a.getUTCMonth());
+  if(b.getUTCDate() > a.getUTCDate()) m += 1;
+  return Math.max(m, 1);
+}
+function penaltyAmt(tax, months, days){
+  if(months <= 0 || tax <= 0) return 0;
+  var filePct = Math.min(5*months, 25) - 0.5*Math.min(months, 5);
+  var payPct  = Math.min(0.5*months, 25);
+  var fileAmt = tax*filePct/100;
+  if(days > 60) fileAmt = Math.max(fileAmt, Math.min(100, tax));
+  return fileAmt + tax*payPct/100;
+}
+function interestAmt(tax, table, dueMs, filedMs){
+  var days = Math.round((filedMs - dueMs)/DAY);
+  if(days <= 0 || tax <= 0) return 0;
+  var f = 1;
+  for(var i=1;i<=days;i++) f *= 1 + rateOn(table, dueMs + i*DAY)/100/365;
+  return tax*(f-1);
+}
+function compute(tax1, tax2, dueMs, filedMs, adj){
+  var days = Math.max(0, Math.round((filedMs - dueMs)/DAY));
+  var months = monthsLate(dueMs, filedMs);
+  function row(tax, table){
+    var p = Math.round(penaltyAmt(tax, months, days));
+    var i = Math.round(interestAmt(tax, table, dueMs, filedMs));
+    if(adj > 0){ if(p > 0) p += adj; if(i > 0) i += adj; }
+    return {p:p, i:i, t:p+i};
+  }
+  var r1 = row(tax1, CORP), r2 = row(tax2, MTA);
+  var r3 = {p:r1.p, i:r1.i, t:r1.t};
+  return {days:days, months:months, rows:[r1,r2,r3],
+    p:r1.p+r2.p+r3.p, i:r1.i+r2.i+r3.i, t:r1.t+r2.t+r3.t};
+}
+
+/* ---------- page ---------- */
+(function(){
+  if(typeof document === 'undefined') return;
+  var $ = function(id){ return document.getElementById(id); };
+  function money(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
+  function cell(id, n){
+    var el = $(id);
+    el.innerHTML = '';
+    var b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button';
+    b.textContent = money(n);
+    b.title = 'Click to copy ' + Math.round(n);
+    b.addEventListener('click', function(){
+      var v = String(Math.round(n));
+      try{
+        var pr = navigator.clipboard.writeText(v);
+        if(pr && pr.catch) pr.catch(function(){});
+      }catch(e){}
+      b.classList.add('done'); b.textContent = 'Copied ' + v;
+      setTimeout(function(){ b.classList.remove('done'); b.textContent = money(n); }, 1100);
+    });
+    el.appendChild(b);
+  }
+  function plain(id, n){ $(id).textContent = money(n); }
+  var todayD = new Date();
+  $('filed').value = toISO(utc(todayD.getFullYear(), todayD.getMonth(), todayD.getDate()));
+
+  function render(){
+    var fye = parseISO($('fye').value);
+    var dueO = parseISO($('due').value);
+    var filed = parseISO($('filed').value);
+    if(!filed || (!fye && !dueO)) return;
+    var ok = function(ms){ if(ms === null) return true; var y = new Date(ms).getUTCFullYear(); return y >= 2000 && y <= 2100; };
+    if(!ok(fye) || !ok(dueO) || !ok(filed)) return;
+    var due = dueO || dueFromFYE(fye);
+    $('dueUsed').textContent = fmtDate(due) + (dueO ? ' (override)' : '');
+    var t1 = Math.max(0, Math.round(+$('tax1').value || 0));
+    var t2 = Math.max(0, Math.round(+$('tax2').value || 0));
+    var res = compute(t1, t2, due, filed, 0);
+    for(var k=0;k<3;k++){
+      var r = res.rows[k], n = k+1;
+      cell('p'+n, r.p); cell('i'+n, r.i); plain('t'+n, r.t);
+    }
+    plain('pT', res.p); plain('iT', res.i); plain('tT', res.t);
+    $('sDays').textContent = res.days;
+    $('sMonths').textContent = res.months;
+    $('sRate').textContent = rateOn(CORP, filed) + '%';
+    var w = $('wait'); w.innerHTML = '';
+    [0,30,60,90].forEach(function(add){
+      var r = compute(t1, t2, due, filed + add*DAY, 0);
+      var d = document.createElement('div');
+      d.innerHTML = '<small>' + (add ? 'Filed ' + add + ' days later' : 'Filed on the date above') + '</small><b>' + money(r.t) + '</b>';
+      w.appendChild(d);
+    });
+    var warn = $('warn'), msgs = [];
+    if(due < RATE_FIRST) msgs.push('Part of this period is before 2025. Interest uses the earliest rate loaded (2025), so confirm the interest with the state calculator.');
+    if(filed > RATE_LAST) msgs.push('Part of this period is after 2026. Interest uses the latest rate loaded (Q4 2026) until the new quarterly rate is added.');
+    if(filed < due) msgs.push('The filing date is before the due date, so there is no penalty or interest.');
+    warn.hidden = msgs.length === 0;
+    warn.textContent = msgs.join(' ');
+  }
+  ['fye','due','filed','tax1','tax2'].forEach(function(id){
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
